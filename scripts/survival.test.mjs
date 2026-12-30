@@ -51,14 +51,13 @@ test('Shared XP pauses and produces three independently rolled offers per player
   state=handleSurvivalInput(state,input('shop:buy','p0',{offerId:'invalid'}),100001);
   assert.equal(JSON.stringify(state.players),snapshot);
 });
-test('Paused snapshots keep synchronizing while simulation freezes, then resume immediately', () => {
+test('Idle pause returns unchanged state while simulation freezes, then resumes immediately', () => {
   let {state,context}=setup(); state=game.tick(state,1000,context); openSurvivalPause(state,'shop');
   const snapshot=structuredClone(state); context.now+=600000;
   const previous=state;
   state=game.tick(state,600000,context);
-  assert.notEqual(state,previous);
-  assert.equal(state.updatedAt,context.now);
-  assert.deepEqual({...state,updatedAt:snapshot.updatedAt},snapshot);
+  assert.equal(state,previous);
+  assert.deepEqual(state,snapshot);
   for (const p of state.players) state=handleSurvivalInput(state,input('survival:ready',p.playerId),context.now);
   assert.equal(state.survival.pause,null);
   state=game.tick(state,16,{...context,now:context.now+16}); assert.equal(state.elapsedMs,snapshot.elapsedMs+16);

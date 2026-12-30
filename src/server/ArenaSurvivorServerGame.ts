@@ -640,20 +640,27 @@ export const arenaSurvivorServerGame: ServerGame<
       if (wasPaused || state.survival?.pause || !state.survival?.participantIds.length) return state;
     }
 
+    const disconnectedIds = new Set(
+      context.players.filter((player) => player.connected === false).map((player) => player.id)
+    );
     let nextState: ArenaSurvivorRuntimeState = {
       ...state,
       elapsedMs: state.elapsedMs + deltaMs,
       remainingMs: Math.max(0, state.remainingMs - deltaMs),
-      players: state.players.map((player) => ({
-        ...player,
-        hp: player.alive
-          ? Math.min(player.maxHp, player.hp + player.stats.hpRegen * (deltaMs / 1000))
-          : player.hp,
-        runStats: {
-          ...player.runStats,
-          survivedMs: player.runStats.survivedMs + deltaMs
-        }
-      }))
+      players: state.players.map((player) => {
+        const disconnected = disconnectedIds.has(player.playerId);
+        return {
+          ...player,
+          ...(disconnected ? { moveInputX: 0, moveInputY: 0 } : null),
+          hp: player.alive
+            ? Math.min(player.maxHp, player.hp + player.stats.hpRegen * (deltaMs / 1000))
+            : player.hp,
+          runStats: {
+            ...player.runStats,
+            survivedMs: player.runStats.survivedMs + deltaMs
+          }
+        };
+      })
     };
 
     if (nextState.survival) {

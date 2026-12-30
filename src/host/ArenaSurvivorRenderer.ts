@@ -164,7 +164,7 @@ function nearCamera(scene: Phaser.Scene, entity: { x: number; y: number; radius:
     entity.y <= camera.scrollY + scene.scale.height / camera.zoom + padding;
 }
 
-function resolveNearestEnemyByPlayer(state: ArenaSurvivorState): Map<string, NearestEnemy | null> {
+export function resolveNearestEnemyByPlayer(state: ArenaSurvivorState): Map<string, NearestEnemy | null> {
   const nearestByPlayer = new Map<string, NearestEnemy | null>();
 
   for (const player of state.players) {
@@ -1125,7 +1125,8 @@ export function drawArenaSurvivorEntities(
   scene: Phaser.Scene,
   graphics: Phaser.GameObjects.Graphics,
   state: ArenaSurvivorState,
-  meta: ArenaSurvivorRenderMeta = resolveArenaSurvivorRenderMeta(scene, state)
+  meta: ArenaSurvivorRenderMeta = resolveArenaSurvivorRenderMeta(scene, state),
+  nearestEnemyByPlayer: Map<string, NearestEnemy | null> = resolveNearestEnemyByPlayer(state)
 ): void {
   void meta;
   graphics.clear();
@@ -1157,7 +1158,6 @@ export function drawArenaSurvivorEntities(
   }
 
   // Projectiles are pooled images now, see `syncProjectileSprites`.
-  const nearestEnemyByPlayer = resolveNearestEnemyByPlayer(state);
 
   for (const indicator of state.spawnIndicators) {
     drawSpawnIndicator(graphics, indicator, state.elapsedMs);
@@ -1257,11 +1257,11 @@ export function syncArenaSurvivorSpriteLayer(
   scene: Phaser.Scene,
   layer: ArenaSurvivorSpriteLayer,
   state: ArenaSurvivorState,
-  meta: ArenaSurvivorRenderMeta = resolveArenaSurvivorRenderMeta(scene, state)
+  meta: ArenaSurvivorRenderMeta = resolveArenaSurvivorRenderMeta(scene, state),
+  nearestEnemyByPlayer: Map<string, NearestEnemy | null> = resolveNearestEnemyByPlayer(state)
 ): void {
   void meta;
   const activePlayerIds = new Set(state.players.map((player) => player.playerId));
-  const nearestEnemyByPlayer = resolveNearestEnemyByPlayer(state);
 
   syncProjectileSprites(scene, layer, state);
 

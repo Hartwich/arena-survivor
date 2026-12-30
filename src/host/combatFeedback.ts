@@ -1,9 +1,14 @@
 import Phaser from "phaser";
 import type { ArenaSurvivorState } from "../protocol.js";
 
+function readPerformanceModeAttribute(): boolean {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-opl-performance-mode") === "1";
+}
+
 /** Host-only effects, driven by authoritative hits and weapon fire timestamps. */
 export function createCombatFeedback(scene: Phaser.Scene) {
   let previous: ArenaSurvivorState | null = null;
+  let performanceMode = readPerformanceModeAttribute();
   const seen = new Set<string>();
   const labels = new Set<Phaser.GameObjects.Text>();
   const voices = new Set<OscillatorNode>();
@@ -45,9 +50,13 @@ export function createCombatFeedback(scene: Phaser.Scene) {
 
   return {
     clear,
+    setPerformanceMode(enabled: boolean) {
+      performanceMode = enabled;
+    },
     accept(state: ArenaSurvivorState, reset: boolean, live: boolean) {
       if (reset || (previous && state.elapsedMs < previous.elapsedMs)) clear();
       const events = state.damageEvents ?? [];
+      const maxFloatingLabels = performanceMode ? 24 : 64;
       if (previous && (live || state.elapsedMs > previous.elapsedMs)) {
         for (const player of state.players) {
           const old = previous.players.find(p => p.playerId === player.playerId);
@@ -61,7 +70,7 @@ export function createCombatFeedback(scene: Phaser.Scene) {
         for (const event of events) {
           if (seen.has(event.id) || state.elapsedMs - event.atMs > 400) continue;
           sound("hit");
-          if (labels.size >= 96) continue;
+          if (labels.size >= maxFloatingLabels) continue;
           const offset = (Number(event.id.split(":").at(-1)) % 5 - 2) * 9;
           const label = scene.add.text(event.x + offset, event.y - 12, String(Math.max(1, Math.round(event.damage))), {
             fontFamily: "Arial, sans-serif", fontSize: "24px", fontStyle: "bold",

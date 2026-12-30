@@ -136,11 +136,26 @@ export function handleSurvivalInput(state: State, input: ArenaSurvivorInput, now
   return { ...state, survival: s, updatedAt: now };
 }
 export function updateSurvivalPause(state: State, now: number, activeIds: string[]): State {
-  // Pauses still need a fresh snapshot: the runtime broadcasts only changed
-  // state references, and controller playing-state packets can be dropped.
-  state = { ...state, survival: { ...state.survival! }, updatedAt: now };
+  const prev = state.survival!;
+  const nextParticipantIds = state.players.filter(p => activeIds.includes(p.playerId)).map(p => p.playerId);
+  const participantsChanged =
+    nextParticipantIds.length !== prev.participantIds.length ||
+    nextParticipantIds.some((id, index) => id !== prev.participantIds[index]);
+  const chestDisconnected =
+    prev.pause === "chest" &&
+    Boolean(prev.chestReward) &&
+    !nextParticipantIds.includes(prev.chestReward!.playerId);
+  const allReady =
+    Boolean(prev.pause) &&
+    nextParticipantIds.length > 0 &&
+    nextParticipantIds.every(id => prev.readyPlayerIds.includes(id));
+
+  if (!participantsChanged && !chestDisconnected && !allReady) {
+    return state;
+  }
+
+  state = { ...state, survival: { ...prev, participantIds: nextParticipantIds }, updatedAt: now };
   const s = state.survival!;
-  s.participantIds = state.players.filter(p => activeIds.includes(p.playerId)).map(p => p.playerId);
   // A disconnected recipient cannot hold the whole team in the chest screen.
   if (s.pause === "chest" && s.chestReward && !s.participantIds.includes(s.chestReward.playerId)) {
     const owner = state.players.find(p => p.playerId === s.chestReward!.playerId);

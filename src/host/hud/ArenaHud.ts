@@ -74,17 +74,22 @@ const topInset = "18px";
 const sideInset = "18px";
 const bottomInset = "18px";
 
-function applyPanelChrome(element: HTMLElement): void {
+function readPerformanceModeAttribute(): boolean {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-opl-performance-mode") === "1";
+}
+
+function applyPanelChrome(element: HTMLElement, performanceMode: boolean): void {
   element.style.borderRadius = "18px";
   element.style.background = "rgba(15, 23, 42, 0.84)";
   element.style.border = "1px solid rgba(148, 163, 184, 0.22)";
   element.style.boxShadow = "0 14px 28px rgba(2, 6, 23, 0.28)";
-  element.style.backdropFilter = "blur(10px)";
+  element.style.backdropFilter = performanceMode ? "none" : "blur(10px)";
   element.style.pointerEvents = "none";
 }
 
 export interface ArenaHud {
   update(state: ArenaSurvivorState | null, room?: RoomSnapshot | null): void;
+  setPerformanceMode(enabled: boolean): void;
   destroy(): void;
 }
 
@@ -94,6 +99,7 @@ export interface ArenaHudActions {
 }
 
 export function createArenaHud(actions: ArenaHudActions): ArenaHud {
+  let performanceMode = readPerformanceModeAttribute();
   const overlay = document.createElement("div");
   overlay.style.position = "fixed";
   overlay.style.inset = "0";
@@ -116,7 +122,7 @@ export function createArenaHud(actions: ArenaHudActions): ArenaHud {
   metaBar.style.letterSpacing = "0.01em";
   metaBar.style.whiteSpace = "nowrap";
   metaBar.style.textAlign = "center";
-  applyPanelChrome(metaBar);
+  applyPanelChrome(metaBar, performanceMode);
 
   const metaText = document.createElement("div");
 
@@ -144,7 +150,7 @@ export function createArenaHud(actions: ArenaHudActions): ArenaHud {
     card.style.display = "grid";
     card.style.gap = "4px";
     card.style.visibility = "hidden";
-    applyPanelChrome(card);
+    applyPanelChrome(card, performanceMode);
 
     if (anchor.horizontal === "left") {
       card.style.left = sideInset;
@@ -289,7 +295,7 @@ export function createArenaHud(actions: ArenaHudActions): ArenaHud {
   summaryCard.style.display = "none";
   summaryCard.style.gridTemplateColumns = "1fr";
   summaryCard.style.gap = "16px";
-  applyPanelChrome(summaryCard);
+  applyPanelChrome(summaryCard, performanceMode);
   summaryCard.style.background = "rgba(2, 6, 23, 0.9)";
   summaryCard.style.zIndex = "48";
 
@@ -699,9 +705,19 @@ export function createArenaHud(actions: ArenaHudActions): ArenaHud {
     );
   }
 
+  function setPerformanceMode(enabled: boolean): void {
+    performanceMode = enabled;
+    const filter = enabled ? "none" : "blur(10px)";
+    metaBar.style.backdropFilter = filter;
+    summaryCard.style.backdropFilter = filter;
+    for (const card of playerCards) {
+      card.card.style.backdropFilter = filter;
+    }
+  }
+
   function destroy(): void {
     overlay.remove();
   }
 
-  return { update, destroy };
+  return { update, setPerformanceMode, destroy };
 }

@@ -18,6 +18,7 @@ import {
   drawArenaSurvivorPlayerHealthBars,
   hideArenaSurvivorSpriteLayer,
   resolveArenaSurvivorRenderMeta,
+  resolveNearestEnemyByPlayer,
   syncArenaSurvivorSpriteLayer
 } from "./ArenaSurvivorRenderer.js";
 import { createArenaHud } from "./hud/ArenaHud.js";
@@ -89,6 +90,8 @@ export class ArenaSurvivorHostScene extends Phaser.Scene {
   private roundScreenActive = false;
   /** A state arrived (or textures finished loading) that has not been drawn yet. */
   private renderPending = false;
+  private performanceMode = false;
+  private performanceModeHandler?: (event: Event) => void;
 
   constructor() {
     super("ArenaSurvivorHostScene");
@@ -110,10 +113,13 @@ export class ArenaSurvivorHostScene extends Phaser.Scene {
     this.combatFeedback = createCombatFeedback(this);
     const client = this.registry.get("hostClient") as HostClientLike;
     const canvasContext = this.game.canvas.getContext("2d");
+    this.performanceMode =
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-opl-performance-mode") === "1";
 
     if (canvasContext) {
       canvasContext.imageSmoothingEnabled = true;
-      canvasContext.imageSmoothingQuality = "high";
+      canvasContext.imageSmoothingQuality = this.performanceMode ? "low" : "medium";
     }
 
     // The stage behind the arena artwork, not a platform surface: the warm
@@ -137,6 +143,21 @@ export class ArenaSurvivorHostScene extends Phaser.Scene {
         client.selectGame("arena-survivor");
       }
     });
+    this.hud.setPerformanceMode(this.performanceMode);
+    this.combatFeedback.setPerformanceMode(this.performanceMode);
+
+    if (typeof window !== "undefined") {
+      this.performanceModeHandler = (event: Event) => {
+        const enabled = Boolean((event as CustomEvent<{ enabled?: boolean }>).detail?.enabled);
+        this.performanceMode = enabled;
+        if (canvasContext) {
+          canvasContext.imageSmoothingQuality = enabled ? "low" : "medium";
+        }
+        this.hud?.setPerformanceMode(enabled);
+        this.combatFeedback?.setPerformanceMode(enabled);
+      };
+      window.addEventListener("opl:performance-mode-change", this.performanceModeHandler);
+    }
 
     this.unsubscribe = client.subscribe((state) => {
       this.language = state.room?.language ?? "de";
@@ -214,6 +235,10 @@ export class ArenaSurvivorHostScene extends Phaser.Scene {
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (typeof window !== "undefined" && this.performanceModeHandler) {
+        window.removeEventListener("opl:performance-mode-change", this.performanceModeHandler);
+        this.performanceModeHandler = undefined;
+      }
       this.combatFeedback?.clear();
       this.combatFeedback = undefined;
       this.unsubscribe?.();
@@ -276,10 +301,11 @@ export class ArenaSurvivorHostScene extends Phaser.Scene {
     this.renderPending = false;
     const view = this.motion.view;
     const meta = resolveArenaSurvivorRenderMeta(this, view);
+    const nearestEnemyByPlayer = resolveNearestEnemyByPlayer(view);
     applyArenaSurvivorCamera(this, meta);
-    drawArenaSurvivorEntities(this, this.entityGraphics, view, meta);
+    drawArenaSurvivorEntities(this, this.entityGraphics, view, meta, nearestEnemyByPlayer);
     drawArenaSurvivorPlayerHealthBars(this.playerHealthGraphics, view);
-    syncArenaSurvivorSpriteLayer(this, this.spriteLayer, view, meta);
+    syncArenaSurvivorSpriteLayer(this, this.spriteLayer, view, meta, nearestEnemyByPlayer);
     this.survivalOverlay?.update(view, this.language);
   }
 
